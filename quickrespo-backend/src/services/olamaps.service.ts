@@ -124,28 +124,67 @@ async function fetchFromOlaMaps(
   }
 
   const { headers, params } = await getOlaAuthHeadersAndParams();
-  const response = await axios.get(
-    'https://api.olamaps.io/places/v1/nearbysearch',
-    {
-      params: {
-        ...params,
-        location: `${lat},${lng}`,
-        radius: radiusMeters,
-        types: category.olaTypes.join(','),
-      },
-      headers,
-      timeout: 8000,
-    }
+
+  const radiiToQuery: number[] = [];
+  if (radiusMeters > 3000) {
+    radiiToQuery.push(1000, 3000, radiusMeters);
+  } else if (radiusMeters > 1000) {
+    radiiToQuery.push(1000, radiusMeters);
+  } else {
+    radiiToQuery.push(radiusMeters);
+  }
+
+  const responses = await Promise.all(
+    radiiToQuery.map((r) =>
+      axios
+        .get('https://api.olamaps.io/places/v1/nearbysearch', {
+          params: {
+            ...params,
+            location: `${lat},${lng}`,
+            radius: r,
+            types: category.olaTypes.join(','),
+          },
+          headers,
+          timeout: 8000,
+        })
+        .catch(() => null)
+    )
   );
 
-  const predictions: OlaPlaceRaw[] = (
-    response.data?.predictions ||
-    response.data?.results ||
-    []
-  ).slice(0, 15);
+  const uniquePredictions = new Map<string, OlaPlaceRaw>();
+  for (const res of responses) {
+    const list: OlaPlaceRaw[] =
+      res?.data?.predictions || res?.data?.results || [];
+    for (const item of list) {
+      const key =
+        item.place_id ||
+        `${item.name || item.structured_formatting?.main_text || ''}_${item.description || ''}`;
+      if (!uniquePredictions.has(key)) {
+        uniquePredictions.set(key, item);
+      }
+    }
+  }
+
+  const predictions = Array.from(uniquePredictions.values()).slice(0, 30);
 
   const enriched = await Promise.all(
     predictions.map(async (item): Promise<NormalizedPlace | null> => {
+      if (item.place_id) {
+        const cachedPlace = placeByIdCache.get(item.place_id);
+        if (cachedPlace && cachedPlace.expiresAt > Date.now()) {
+          return {
+            ...cachedPlace.data,
+            category: category.id,
+            distanceMeters: haversineDistanceMeters(
+              lat,
+              lng,
+              cachedPlace.data.lat,
+              cachedPlace.data.lng
+            ),
+          };
+        }
+      }
+
       let pLat = item.geometry?.location?.lat;
       let pLng = item.geometry?.location?.lng;
       let detail: OlaPlaceRaw | undefined;
