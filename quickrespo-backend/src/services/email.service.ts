@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { env } from '../config/env';
+import { AppError } from '../middleware/error.middleware';
 
 export async function sendEmailOtp(email: string, otp: string): Promise<void> {
   if (!env.smtpUser || !env.smtpPass) {
@@ -7,7 +8,11 @@ export async function sendEmailOtp(email: string, otp: string): Promise<void> {
       console.log(`[DEV EMAIL OTP] To: ${email} | OTP: ${otp} (expires in 5 min)`);
       return;
     }
-    throw new Error('SMTP credentials are not configured');
+    throw new AppError(
+      'Email OTP is not configured on the server yet. Please configure SMTP credentials or use Mobile Number.',
+      503,
+      'EMAIL_NOT_CONFIGURED'
+    );
   }
 
   const transporter = nodemailer.createTransport({
