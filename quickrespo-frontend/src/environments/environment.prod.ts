@@ -1,6 +1,6 @@
 export const environment = {
   production: true,
-  apiUrl: 'https://api.quickrespo.app/api',
+  apiUrl: 'https://quickrespo.onrender.com/api',
   mapStyleUrl: 'https://tiles.openfreemap.org/styles/liberty',
   firebase: {
     apiKey: 'AIzaSyDnA5kaiRRLThHRTH6cSs8Q0WiCsQult-c',

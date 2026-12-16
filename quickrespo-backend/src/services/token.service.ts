@@ -33,7 +33,7 @@ export function setRefreshCookie(res: Response, token: string): void {
   res.cookie(REFRESH_COOKIE_NAME, token, {
     httpOnly: true,
     secure: !env.isDev,
-    sameSite: env.isDev ? 'lax' : 'strict',
+    sameSite: env.isDev ? 'lax' : 'none',
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/api/auth',
   });
@@ -43,7 +43,7 @@ export function clearRefreshCookie(res: Response): void {
   res.clearCookie(REFRESH_COOKIE_NAME, {
     httpOnly: true,
     secure: !env.isDev,
-    sameSite: env.isDev ? 'lax' : 'strict',
+    sameSite: env.isDev ? 'lax' : 'none',
     path: '/api/auth',
   });
 }
