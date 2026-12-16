@@ -1,0 +1,393 @@
+==============================================================================
+QUICKRESPO - PROJECT PLAN (BUILD INSTRUCTIONS FOR ANTIGRAVITY)
+==============================================================================
+
+PROJECT NAME : QuickRespo
+SLOGAN       : "Help is closer than you think."
+ALT SLOGANS  : "Everything you need, one tap away."
+               "Find it fast. Respond faster."
+               "Your campus essentials, instantly nearby."
+
+------------------------------------------------------------------------------
+1. PROJECT OVERVIEW
+------------------------------------------------------------------------------
+QuickRespo is a web application for students that helps them quickly find
+essential places near their current location: hospitals, hostels, libraries,
+mess/canteens, and similar services.
+
+Core flow:
+  1. User registers using EITHER a mobile number OR an email address.
+  2. User verifies the identity by entering a One-Time Password (OTP).
+  3. After registration, the user logs in using the same identifier
+     (mobile number or email) + OTP.
+  4. After login, user lands on the Main Page.
+  5. On the Main Page the user selects a CATEGORY and a SEARCH RADIUS
+     (1 km, 3 km, 5 km, 10 km, ...).
+  6. App detects the user's current location and shows matching places
+     within the radius on a map and in a list, with details and directions.
+
+------------------------------------------------------------------------------
+2. GOALS AND NON-GOALS
+------------------------------------------------------------------------------
+GOALS
+  - Fast, simple, mobile-friendly UI (students mostly use phones).
+  - Secure OTP-based registration and login (no passwords to remember).
+  - Accurate nearby search by category and radius.
+  - Clean, modular Angular codebase that is easy to extend with new categories.
+
+NON-GOALS (for version 1)
+  - No payments, bookings, or reviews.
+  - No native mobile apps (responsive web app / PWA is enough).
+  - No admin analytics dashboard.
+
+------------------------------------------------------------------------------
+3. TECH STACK
+------------------------------------------------------------------------------
+FRONTEND
+  - Angular (latest stable, v17+), standalone components, TypeScript
+  - Angular Router (with route guards)
+  - Angular Reactive Forms (validation)
+  - RxJS + HttpClient + HTTP Interceptors (attach JWT, handle 401)
+  - Angular Material (UI components) + SCSS
+  - Angular Service Worker (optional PWA support)
+
+MAPS AND PLACES
+  - Ola Maps API (Places / Nearby Search, Geocoding, Directions)
+      * Primary provider for nearby search results
+      * API key must be kept on the backend proxy where possible
+  - MapLibre GL JS (or Leaflet) to render the map and markers
+  - Browser Geolocation API (navigator.geolocation) for current location
+  - Fallback option: OpenStreetMap Overpass API if Ola Maps lacks a category
+    (e.g., hostel, mess)
+
+BACKEND
+  - Node.js + Express.js (REST API)
+  - TypeScript (recommended)
+  - JWT for authentication (access token + refresh token)
+  - express-validator or Zod for request validation
+  - helmet, cors, express-rate-limit for security
+
+DATABASE
+  - MongoDB + Mongoose
+      * users collection
+      * otps collection (with TTL index for auto expiry)
+      * search_history collection (optional)
+      * saved_places collection (optional, future)
+
+OTP DELIVERY
+  - Email OTP : Nodemailer (SMTP / Gmail app password) or Resend / SendGrid
+  - SMS OTP   : MSG91 (recommended for India; requires DLT registration) or
+                Twilio / Fast2SMS
+  - Development mode: log OTP to console, so the app can be tested without
+    paid SMS credits.
+
+TOOLING AND DEVOPS
+  - Git + GitHub
+  - ESLint + Prettier
+  - Jest/Karma + Jasmine (Angular unit tests), Jest + Supertest (backend)
+  - Environment variables via .env (never commit secrets)
+  - Deployment: Frontend -> Vercel / Netlify / Firebase Hosting
+                Backend  -> Render / Railway
+                Database -> MongoDB Atlas (free tier)
+
+------------------------------------------------------------------------------
+4. HIGH-LEVEL ARCHITECTURE
+------------------------------------------------------------------------------
+  [Angular App]  <--HTTPS/JSON-->  [Express API]  <-->  [MongoDB]
+        |                               |
+        |                               +--> [OTP providers: Email / SMS]
+        |                               +--> [Ola Maps API (proxied)]
+        |
+        +--> Browser Geolocation (current latitude/longitude)
+
+Why proxy Ola Maps through the backend: keeps the API key secret, allows
+caching and rate limiting, and lets us normalize results to one format.
+
+------------------------------------------------------------------------------
+5. FEATURES IN DETAIL
+------------------------------------------------------------------------------
+5.1 REGISTRATION PAGE
+  - Toggle/tabs: "Mobile Number" | "Email"
+  - Fields: Full Name, (Mobile number OR Email), optional College/University
+  - Validation:
+      * Mobile: 10-digit Indian number (+91 prefix handled), numeric only
+      * Email : valid email format
+  - Button: "Send OTP"
+  - Backend creates an unverified user record and sends a 6-digit OTP.
+  - OTP screen: 6 input boxes, 60-second resend timer, max 3 resend attempts,
+    OTP expires in 5 minutes, max 5 wrong attempts then lock for 15 minutes.
+  - On success: mark user as verified, issue JWT, redirect to Main Page
+    (or to Login page with success message - configurable).
+
+5.2 LOGIN PAGE
+  - Same Mobile/Email toggle.
+  - User enters their registered identifier -> "Send OTP" -> enters OTP.
+  - If identifier not registered, show message and link to Registration.
+  - On success: store tokens (access token in memory, refresh token in an
+    httpOnly cookie preferred), redirect to Main Page.
+
+5.3 MAIN PAGE (after login)
+  - Header: QuickRespo logo, slogan, user name, Logout button.
+  - Category selector (cards or chips with icons):
+      Hospital, Hostel, Library, Mess/Canteen, Pharmacy, ATM, Restaurant,
+      Cafe, Stationery/Xerox, Petrol Pump, Gym, Police Station
+      (make categories config-driven so new ones are easy to add)
+  - Radius selector: 1 km, 3 km, 5 km, 10 km, 15 km, (optional custom slider)
+  - "Use my current location" (auto-detect on page load, ask permission).
+  - Manual location fallback: search box to type an area/address if the user
+    denies GPS permission.
+  - "Search" button (or auto-search on selection change).
+
+5.4 RESULTS VIEW
+  - Map with user marker + result markers (colored/iconified by category).
+  - Result list sorted by distance (nearest first), each card showing:
+      name, category, address, distance (km), open/closed (if available),
+      phone number (tap to call), rating (if available).
+  - Click a marker or a card -> details panel/bottom sheet.
+  - "Get Directions" button -> opens route on map or deep-links to
+    Google Maps / Ola Maps.
+  - Loading skeletons, empty state ("No hospitals found within 3 km -
+    try a bigger radius"), and error state.
+
+5.5 EMERGENCY SHORTCUT (nice to have)
+  - One-tap "Nearest Hospital" button on the Main Page that auto-searches
+    the 5 km hospital radius and shows the closest result with a Call button.
+
+5.6 PROFILE (optional, v1.1)
+  - View/edit name and college; recent searches; saved places.
+
+------------------------------------------------------------------------------
+6. ANGULAR PROJECT STRUCTURE
+------------------------------------------------------------------------------
+quickrespo-frontend/
+  src/app/
+    core/
+      guards/            auth.guard.ts, guest.guard.ts
+      interceptors/      auth.interceptor.ts, error.interceptor.ts
+      services/          auth.service.ts, location.service.ts,
+                         places.service.ts, storage.service.ts
+      models/            user.model.ts, place.model.ts, category.model.ts
+    features/
+      auth/
+        register/        register.component.*
+        login/           login.component.*
+        otp-verify/      otp-verify.component.*
+      home/              home.component.* (category + radius + results)
+      places/
+        map-view/        map-view.component.*
+        place-list/      place-list.component.*
+        place-detail/    place-detail.component.*
+      profile/           (optional)
+    shared/
+      components/        navbar, loader, empty-state, category-card
+      pipes/             distance.pipe.ts
+    app.routes.ts
+    app.config.ts
+  src/environments/      environment.ts, environment.prod.ts
+  src/assets/            icons, logo
+
+ROUTES
+  /register       -> RegisterComponent   (guest only)
+  /login          -> LoginComponent      (guest only)
+  /verify-otp     -> OtpVerifyComponent  (guest only)
+  /home           -> HomeComponent       (auth required)
+  /profile        -> ProfileComponent    (auth required, optional)
+  **              -> redirect to /home or /login
+
+------------------------------------------------------------------------------
+7. BACKEND PROJECT STRUCTURE
+------------------------------------------------------------------------------
+quickrespo-backend/
+  src/
+    config/        env.ts, db.ts
+    models/        User.ts, Otp.ts, SearchHistory.ts
+    routes/        auth.routes.ts, places.routes.ts, user.routes.ts
+    controllers/   auth.controller.ts, places.controller.ts
+    services/      otp.service.ts, email.service.ts, sms.service.ts,
+                   token.service.ts, olamaps.service.ts
+    middleware/    auth.middleware.ts, rateLimit.middleware.ts,
+                   validate.middleware.ts, error.middleware.ts
+    utils/         haversine.ts, categoryMap.ts
+    app.ts
+    server.ts
+  .env.example
+
+------------------------------------------------------------------------------
+8. DATABASE SCHEMA
+------------------------------------------------------------------------------
+User
+  _id, name, email (unique, sparse), mobile (unique, sparse),
+  college (optional), isVerified (boolean), createdAt, updatedAt, lastLoginAt
+
+Otp
+  _id, identifier (email or mobile), identifierType ("email" | "mobile"),
+  otpHash (store a HASH of the OTP, never plain text),
+  purpose ("register" | "login"), attempts, expiresAt (TTL index),
+  createdAt
+
+SearchHistory (optional)
+  _id, userId, category, radiusKm, lat, lng, createdAt
+
+------------------------------------------------------------------------------
+9. REST API DESIGN
+------------------------------------------------------------------------------
+AUTH
+  POST /api/auth/register/request-otp   body: { name, email | mobile }
+  POST /api/auth/register/verify-otp    body: { email | mobile, otp }
+  POST /api/auth/login/request-otp      body: { email | mobile }
+  POST /api/auth/login/verify-otp       body: { email | mobile, otp }
+  POST /api/auth/refresh                -> new access token
+  POST /api/auth/logout
+  GET  /api/auth/me                     (protected)
+
+PLACES (protected)
+  GET /api/places/nearby?lat=..&lng=..&category=hospital&radius=3000
+      -> returns normalized list:
+         [{ id, name, category, address, lat, lng, distanceMeters,
+            phone, rating, openNow }]
+  GET /api/places/:id                   -> place details
+  GET /api/places/categories            -> list of supported categories
+
+STANDARD RESPONSE FORMAT
+  Success: { success: true, data: ... }
+  Error  : { success: false, message: "...", code: "..." }
+
+------------------------------------------------------------------------------
+10. OTP FLOW (DETAILED)
+------------------------------------------------------------------------------
+  1. Client sends identifier -> backend validates and rate-limits.
+  2. Backend generates a random 6-digit OTP (crypto.randomInt), hashes it
+     (bcrypt/SHA-256 + salt), stores with 5-minute expiry.
+  3. Backend sends OTP via Email or SMS provider.
+  4. Client submits OTP -> backend compares hash, checks expiry/attempts.
+  5. On success: delete OTP record, mark user verified (registration) or
+     fetch user (login), issue JWT access (15 min) + refresh (7 days).
+  6. Rate limits: max 3 OTP requests per identifier per 15 minutes and
+     per-IP limits to prevent abuse/SMS pumping.
+
+------------------------------------------------------------------------------
+11. LOCATION AND RADIUS LOGIC
+------------------------------------------------------------------------------
+  - Get coordinates using navigator.geolocation.getCurrentPosition()
+    (enableHighAccuracy: true, timeout ~10s).
+  - Handle permission denied / unavailable -> show manual location search.
+  - Radius options are stored in km in the UI; convert to meters for the API
+    (1 km = 1000 m).
+  - Backend calls Ola Maps nearby search with lat, lng, radius, category
+    mapping; then calculates exact distance using the Haversine formula,
+    filters anything beyond the radius, and sorts by distance.
+  - Category mapping lives in one config file (categoryMap) so that each
+    QuickRespo category maps to the provider's place types/keywords
+    (e.g., "mess" -> keywords: mess, canteen, tiffin, dhaba).
+  - Cache identical searches (rounded lat/lng + category + radius) for a few
+    minutes to save API quota.
+
+------------------------------------------------------------------------------
+12. SECURITY CHECKLIST
+------------------------------------------------------------------------------
+  - Hash OTPs; never log them in production.
+  - HTTPS only; enable CORS for the frontend origin only.
+  - helmet, rate limiting, input validation on every endpoint.
+  - JWT secrets in environment variables; short-lived access tokens.
+  - Never expose the Ola Maps API key in the Angular bundle if avoidable
+    (use the backend proxy; restrict the key by domain if used on the client
+    for map tiles).
+  - Sanitize inputs to avoid NoSQL injection.
+  - Avoid revealing whether an account exists in a way that enables
+    enumeration where possible.
+
+------------------------------------------------------------------------------
+13. UI / UX GUIDELINES
+------------------------------------------------------------------------------
+  - Mobile-first, responsive layout; large tap targets.
+  - Brand colors: use a strong primary (e.g., teal/emerald) with an
+    emergency accent (red) for hospital/call actions.
+  - Show the slogan on the login/registration screens and the header.
+  - Accessible: labels, focus states, sufficient contrast, ARIA for the OTP
+    inputs and map controls.
+  - Clear loading, empty, and error states everywhere.
+  - Dark mode (optional).
+
+------------------------------------------------------------------------------
+14. DEVELOPMENT PHASES AND TIMELINE
+------------------------------------------------------------------------------
+PHASE 1 - Setup (Day 1)
+  - Create Angular app and Express backend, repos, linting, env files.
+  - Connect MongoDB Atlas; health-check endpoint.
+
+PHASE 2 - Authentication (Days 2-4)
+  - Models, OTP service (console OTP first), then email OTP, then SMS OTP.
+  - Register, Login, OTP verify screens; JWT, guards, interceptors.
+
+PHASE 3 - Location and Maps (Days 5-6)
+  - Location service, permission handling, map component with markers.
+
+PHASE 4 - Nearby Search (Days 7-9)
+  - Backend Ola Maps integration + category mapping + Haversine filter.
+  - Home page: category chips, radius selector, results list + map sync.
+  - Place details panel and directions.
+
+PHASE 5 - Polish and Extras (Days 10-11)
+  - Emergency nearest-hospital shortcut, search history, PWA, dark mode.
+  - Error/empty states, accessibility pass, performance tuning.
+
+PHASE 6 - Testing and Deployment (Days 12-14)
+  - Unit tests for services/guards/components, API tests, manual QA.
+  - Deploy frontend and backend, configure env vars, final smoke test.
+
+------------------------------------------------------------------------------
+15. ACCEPTANCE CRITERIA (DEFINITION OF DONE)
+------------------------------------------------------------------------------
+  [ ] User can register with a mobile number and verify via OTP.
+  [ ] User can register with an email and verify via OTP.
+  [ ] Registered user can log in using the same identifier + OTP.
+  [ ] Unauthenticated users cannot open /home (redirected to /login).
+  [ ] After login the user lands on the Main Page.
+  [ ] User can choose a category (hospital, hostel, library, mess, ...).
+  [ ] User can choose a radius (1, 3, 5, 10 km, ...).
+  [ ] App uses the user's current location and shows results within the
+      selected radius, sorted by distance, on both map and list.
+  [ ] Each result shows name, address, distance, and a directions action.
+  [ ] Denied location permission is handled with a manual location option.
+  [ ] OTP expiry, resend timer and wrong-OTP errors work correctly.
+  [ ] App is responsive on mobile, tablet and desktop.
+  [ ] No secrets committed; .env.example provided; README written.
+
+------------------------------------------------------------------------------
+16. FUTURE ENHANCEMENTS
+------------------------------------------------------------------------------
+  - Save favorite places, reviews/ratings by students.
+  - Live "open now" filtering, opening hours display.
+  - Multi-language support (English, Hindi, Marathi).
+  - Push notifications, offline mode via PWA caching.
+  - Admin panel to add verified campus-specific places (hostels, messes).
+  - Emergency contacts and SOS sharing of live location.
+
+------------------------------------------------------------------------------
+17. INSTRUCTIONS TO ANTIGRAVITY (PROMPT SUMMARY)
+------------------------------------------------------------------------------
+"Build a full-stack web application called QuickRespo (slogan: 'Help is
+closer than you think.') following this plan.
+
+  - Frontend: Angular (standalone components, Angular Material, reactive
+    forms, router guards, HTTP interceptors).
+  - Backend: Node.js + Express (TypeScript) with MongoDB (Mongoose).
+  - Auth: Registration and login using either mobile number or email, with
+    6-digit OTP verification (OTP hashed, 5-minute expiry, resend timer,
+    rate limiting), JWT access + refresh tokens.
+  - Main page: category selection (hospital, hostel, library, mess, and
+    more, config-driven) and radius selection (1, 3, 5, 10 km, ...) using
+    the user's current location (Geolocation API) with a manual fallback.
+  - Places: Ola Maps API through a backend proxy, normalized results,
+    Haversine distance filtering, sorted nearest first, shown on a MapLibre
+    map and in a list with details and directions.
+  - Follow the folder structures, API design, database schema, security
+    checklist and acceptance criteria given in this document.
+  - Start with Phase 1 and proceed phase by phase, using console-logged OTPs
+    in development, and provide a README with setup steps and a
+    .env.example listing all required keys (MongoDB URI, JWT secrets,
+    Ola Maps API key, email/SMS provider credentials)."
+
+==============================================================================
+END OF PLAN
+==============================================================================

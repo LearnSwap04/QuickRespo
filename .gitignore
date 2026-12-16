@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+.angular/
+.firebase/
+coverage/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
