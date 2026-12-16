@@ -20,6 +20,8 @@ export const env = {
   smtpUser: process.env.SMTP_USER || '',
   smtpPass: process.env.SMTP_PASS || '',
   emailFrom: process.env.EMAIL_FROM || 'QuickRespo <no-reply@quickrespo.app>',
+  resendApiKey: process.env.RESEND_API_KEY || '',
+  brevoApiKey: process.env.BREVO_API_KEY || '',
   smsProvider: process.env.SMS_PROVIDER || 'console',
   msg91AuthKey: process.env.MSG91_AUTH_KEY || '',
   msg91TemplateId: process.env.MSG91_TEMPLATE_ID || '',
